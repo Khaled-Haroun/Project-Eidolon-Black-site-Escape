@@ -1,0 +1,20 @@
+# Python bytecode & build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Auto-generated procedural WAV SFX & ambient soundtrack cache (rebuilt on first run)
+sfx_cache/
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+*.log

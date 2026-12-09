@@ -1,0 +1,13 @@
+newmtl eidolon_torus
+Kd 1.0 1.0 1.0
+Ks 1.0 1.0 1.0
+Ns 64
+map_Kd core_diffuse.png
+map_Ks core_specular.png
+
+newmtl emitter_crate
+Kd 0.85 0.92 1.0
+Ks 1.0 1.0 1.0
+Ns 32
+map_Kd ../../textures/crate_diffuse.png
+map_Ks ../../textures/crate_specular.png
