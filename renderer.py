@@ -1058,7 +1058,7 @@ class GameRenderer:
         draw.rounded_rectangle([x0 + 28, y1 - 62, x1 - 28, y1 - 20], radius=7, fill=(18, 46, 62, 240), outline=(80, 245, 175, 230), width=2)
         draw.text(
             (x0 + 48, y1 - 49),
-            f"OVERRIDE UNLOCKED: {term['unlock_msg']}   |   Press [E], [SPACE], or [ESC] to Close",
+            f"OVERRIDE UNLOCKED: {term['unlock_msg']}   |   Press [E] or [ESC] to Close",
             font=self.fonts["sm_b"],
             fill=(130, 255, 195, 255),
         )
@@ -1099,7 +1099,7 @@ class GameRenderer:
             yy += 27
 
         draw.rounded_rectangle([x0 + 210, y1 - 64, x1 - 210, y1 - 18], radius=8, fill=(22, 85, 115, 245), outline=(95, 245, 255, 255), width=2)
-        draw.text((x0 + 272, y1 - 50), "CLICK OR PRESS [ENTER / SPACE] TO BEGIN", font=self.fonts["md"], fill=(255, 255, 255, 255))
+        draw.text((x0 + 328, y1 - 50), "CLICK OR PRESS [E] TO BEGIN", font=self.fonts["md"], fill=(255, 255, 255, 255))
 
     def _draw_pause_modal(self, draw: ImageDraw.ImageDraw, hud_state: dict):
         draw.rectangle([0, 0, self.hud_w, self.hud_h], fill=(4, 8, 15, 190))
@@ -1111,7 +1111,7 @@ class GameRenderer:
         cone_mode = "ON" if self.show_guard_cones else "OFF"
         mus_mode = "ON" if hud_state.get("music_on", True) else "OFF"
         lines = [
-            "[ESC / ENTER]  Resume Escape",
+            "[ESC / E]      Resume Escape",
             f"[1]            UI Layout Mode: MODE {self.ui_mode} / 3",
             f"[T]            Sprint Input: {sp_mode}",
             f"[V]            Guard Vision POV Cones: {cone_mode}",
@@ -1158,7 +1158,7 @@ class GameRenderer:
         reason = hud_state.get("death_reason", "NEURAL STUN OVERLOAD — CAPTURED BY HELIX SECURITY")
         draw.text((cx - 245, cy - 82), "CONTAINMENT BREACH TERMINATED", font=self.fonts["lg"], fill=(255, 80, 90, 255))
         draw.text((cx - 245, cy - 28), reason, font=self.fonts["sm"], fill=(245, 215, 220, 245))
-        draw.text((cx - 245, cy + 38), "Press [R], [SPACE], or [ENTER] to Reload Sector Checkpoint", font=self.fonts["sm_b"], fill=(110, 240, 255, 255))
+        draw.text((cx - 245, cy + 38), "Press [E] or [R] to Reload Sector Checkpoint", font=self.fonts["sm_b"], fill=(110, 240, 255, 255))
 
     def _draw_victory_modal(self, draw: ImageDraw.ImageDraw, hud_state: dict):
         draw.rectangle([0, 0, self.hud_w, self.hud_h], fill=(4, 16, 18, 215))
@@ -1195,4 +1195,4 @@ class GameRenderer:
         draw.text((x0 + 42, yy + 72), f"ALERTS TRIGGERED:     {alerts}    |    TAKEDOWNS: {takedowns}", font=self.fonts["md"], fill=(235, 248, 255, 255))
         draw.text((x0 + 42, yy + 114), f"INFILTRATION RATING:  {rank}", font=self.fonts["lg"], fill=rcol)
 
-        draw.text((x0 + 42, y1 - 52), "Press [F10] or [R] to Play Again   |   Press [ESC] to Quit", font=self.fonts["sm_b"], fill=(140, 235, 255, 250))
+        draw.text((x0 + 42, y1 - 52), "Press [E] or [ESC] to Close   |   Press [R] or [F10] to Play Again", font=self.fonts["sm_b"], fill=(140, 235, 255, 250))

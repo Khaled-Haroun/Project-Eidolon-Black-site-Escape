@@ -124,6 +124,7 @@ class BlacksiteEscapeGame:
     def _set_mode(self, new_mode: str):
         self.mode = new_mode
         self.dragging_sens_slider = False
+        self.keys_just_pressed.clear()
         if new_mode == "PLAYING":
             self.first_mouse = True
             glfw.set_input_mode(self.window, glfw.CURSOR, glfw.CURSOR_DISABLED)
@@ -237,19 +238,19 @@ class BlacksiteEscapeGame:
             self.show_toast(f"TEXTURE FILTER // {'GL_NEAREST (Blocky)' if nf else 'GL_LINEAR_MIPMAP_LINEAR'}", 3.0)
 
         if self.mode == "TITLE":
-            if glfw.KEY_ENTER in jp or glfw.KEY_SPACE in jp:
+            if glfw.KEY_E in jp:
                 self._set_mode("PLAYING")
                 self.show_toast("CIPHER WHISPER: Grab the magnetic keycard by the cell door [E]!", 6.5)
             elif glfw.KEY_ESCAPE in jp:
                 glfw.set_window_should_close(self.window, True)
 
         elif self.mode == "TERMINAL":
-            if glfw.KEY_E in jp or glfw.KEY_SPACE in jp or glfw.KEY_ENTER in jp or glfw.KEY_ESCAPE in jp:
+            if glfw.KEY_E in jp or glfw.KEY_ESCAPE in jp:
                 self.active_terminal = None
                 self._set_mode("PLAYING")
 
         elif self.mode == "PAUSED":
-            if glfw.KEY_ESCAPE in jp or glfw.KEY_ENTER in jp:
+            if glfw.KEY_ESCAPE in jp or glfw.KEY_E in jp:
                 self._set_mode("PLAYING")
             elif glfw.KEY_LEFT in jp or glfw.KEY_MINUS in jp:
                 self.player.set_camera_sensitivity(round(self.player.camera_sensitivity - 0.05, 2))
@@ -263,7 +264,7 @@ class BlacksiteEscapeGame:
                 glfw.set_window_should_close(self.window, True)
 
         elif self.mode == "CAUGHT":
-            if glfw.KEY_R in jp or glfw.KEY_SPACE in jp or glfw.KEY_ENTER in jp:
+            if glfw.KEY_E in jp or glfw.KEY_R in jp:
                 self.respawn_at_checkpoint()
             elif glfw.KEY_ESCAPE in jp:
                 glfw.set_window_should_close(self.window, True)
@@ -271,7 +272,7 @@ class BlacksiteEscapeGame:
         elif self.mode == "VICTORY":
             if glfw.KEY_F10 in jp or glfw.KEY_R in jp:
                 self.restart_full_mission(start_on_title=False)
-            elif glfw.KEY_ESCAPE in jp:
+            elif glfw.KEY_E in jp or glfw.KEY_ESCAPE in jp:
                 glfw.set_window_should_close(self.window, True)
 
         elif self.mode == "PLAYING":
