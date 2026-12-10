@@ -76,12 +76,90 @@ class HydraulicDoor:
         return cur_min, cur_max
 
 
+class MovingPlatform:
+    """Smoothstep ping-pong kinematic platform for Stage 5 Ascension Tower."""
+
+    def __init__(
+        self,
+        platform_id: str,
+        start_min,
+        start_max,
+        travel_offset,
+        period: float = 5.0,
+        phase: float = 0.0,
+        pause_ratio: float = 0.14,
+        color=(0.24, 0.30, 0.38),
+        accent_color=(0.15, 0.92, 1.0),
+    ):
+        self.id = platform_id
+        self.start_min = np.array(start_min, dtype=np.float32)
+        self.start_max = np.array(start_max, dtype=np.float32)
+        self.travel_offset = np.array(travel_offset, dtype=np.float32)
+        self.period = max(1.0, float(period))
+        self.phase = float(phase) % 1.0
+        self.pause_ratio = max(0.0, min(0.35, float(pause_ratio)))
+        self.color = tuple(float(c) for c in color)
+        self.accent_color = tuple(float(c) for c in accent_color)
+
+        self.elapsed = self.phase * self.period
+        self.offset = self.travel_offset * self._eval_u(self.elapsed)
+        self.prev_offset = self.offset.copy()
+        self.delta = np.zeros(3, dtype=np.float32)
+        self.vel = np.zeros(3, dtype=np.float32)
+
+    def _eval_u(self, t: float) -> float:
+        """Ping-pong curve 0 -> 1 -> 0 over `period` with endpoint dwell and smoothstep easing."""
+        cyc = (t / self.period) % 1.0
+        half = 0.5
+        if cyc < half:
+            local = cyc / half
+        else:
+            local = (1.0 - cyc) / half
+        p = self.pause_ratio
+        if local <= p:
+            return 0.0
+        if local >= 1.0 - p:
+            return 1.0
+        r = (local - p) / max(1.0 - 2.0 * p, 1e-4)
+        return float(r * r * (3.0 - 2.0 * r))
+
+    def update(self, dt: float):
+        self.prev_offset = self.offset.copy()
+        self.elapsed += dt
+        self.offset = self.travel_offset * self._eval_u(self.elapsed)
+        self.delta = self.offset - self.prev_offset
+        self.vel = self.delta / max(dt, 1e-5)
+
+    def current_aabb(self) -> AABB:
+        return AABB(
+            self.start_min + self.offset,
+            self.start_max + self.offset,
+            color=self.color,
+            mat_type=1,
+            climbable=True,
+            wallrun=False,
+            solid=True,
+            occludes_sight=True,
+            tag=f"mplat:{self.id}",
+        )
+
+    def prev_aabb_bounds(self) -> tuple[np.ndarray, np.ndarray]:
+        return self.start_min + self.prev_offset, self.start_max + self.prev_offset
+
+    def track_endpoints(self) -> tuple[np.ndarray, np.ndarray]:
+        c0 = (self.start_min + self.start_max) * 0.5
+        c1 = c0 + self.travel_offset
+        return c0, c1
+
+
 class BlacksiteLevel:
     """Constructs and updates the entire 5-Zone Aegis-9 Blacksite."""
 
     def __init__(self):
         self.static_boxes: list[AABB] = []
         self.doors: list[HydraulicDoor] = []
+        self.moving_platforms: list[MovingPlatform] = []
+        self._kinematics_advanced_this_step = False
         self.point_lights: list[dict] = []
         self.terminals: list[dict] = []
         self.checkpoints: list[dict] = []
@@ -517,20 +595,34 @@ class BlacksiteLevel:
         self._box((3.2, 6.25, -212.2), (6.98, 6.75, -208.8), color=catwalk_col, climbable=True, wallrun=False)
         self._box((0.5, 7.55, -222.9), (6.95, 8.10, -215.2), color=floor_col, mat_type=1, climbable=True, wallrun=False)
 
-        # LEG 3 (North Skybridge Crouch-Slide Under Cryo-Duct + Slide-Jump, East -> West: y = 8.10 -> 10.10)
-        self._box((-10.2, 7.55, -221.8), (0.5, 8.10, -217.2), color=catwalk_col, mat_type=1, climbable=True, wallrun=False)
+        # LEG 3 (North Skybridge Crouch-Slide Under Cryo-Duct + Horizontal/Rising Shuttle: y = 8.10 -> 10.10)
+        self._box((-8.8, 7.55, -221.8), (0.5, 8.10, -217.2), color=catwalk_col, mat_type=1, climbable=True, wallrun=False)
         # Overhead Cryo-Duct (upper duct y=9.36..12.2 + non-overlapping cyan slide-marker lip y=9.24..9.36 -> 1.14m crouch-slide gap!)
         self._box((-6.2, 9.36, -222.95), (-4.4, 12.2, -217.0), color=(0.28, 0.33, 0.40), climbable=False, wallrun=False)
         self._box((-6.14, 9.24, -221.8), (-4.46, 9.36, -217.2), color=(0.12, 0.90, 1.0), mat_type=4, climbable=False, wallrun=False, solid=True, occludes=True)
-        self._box((-12.55, 8.45, -217.2), (-10.4, 9.00, -214.8), color=cover_col, climbable=True, wallrun=False)
-        self._box((-18.95, 9.55, -222.9), (-12.6, 10.10, -215.0), color=floor_col, mat_type=1, climbable=True, wallrun=False)
+        self.moving_platforms.append(MovingPlatform(
+            "leg3_shuttle",
+            (-11.6, 7.65, -221.6), (-9.0, 8.15, -217.4),
+            travel_offset=(-2.4, 1.20, 0.0),
+            period=5.4,
+            phase=0.0,
+            accent_color=(0.15, 0.92, 1.0),
+        ))
+        self._box((-18.95, 9.55, -222.9), (-14.2, 10.10, -215.0), color=floor_col, mat_type=1, climbable=True, wallrun=False)
 
         # LEG 4 (Lower West Embedded Chevron Wall-Run, North -> South: y = 10.10 -> 13.00 Mid-Tower Checkpoint Deck)
         self._box((-18.98, 11.05, -211.8), (-15.2, 11.55, -208.4), color=catwalk_col, climbable=True, wallrun=False)
         self._box((-18.95, 12.45, -204.2), (-11.8, 13.00, -197.3), color=floor_col, mat_type=1, climbable=True, wallrun=False)
 
-        # LEG 5 (Mid-South Vault + Embedded Chevron Wall-Run Crossover, West -> East: y = 13.00 -> 17.80)
-        self._box((-10.4, 12.45, -202.8), (-6.8, 14.55, -198.0), color=cover_col, climbable=True, wallrun=False)
+        # LEG 5 (Mid-South Hydraulic Elevator Lift + Embedded Chevron Wall-Run Crossover, West -> East: y = 13.00 -> 17.80)
+        self.moving_platforms.append(MovingPlatform(
+            "leg5_lift",
+            (-10.4, 12.50, -202.8), (-7.0, 13.02, -198.4),
+            travel_offset=(0.0, 2.20, 0.0),
+            period=5.6,
+            phase=0.25,
+            accent_color=(1.0, 0.72, 0.18),
+        ))
         self._box((-4.6, 15.65, -202.8), (-1.2, 16.20, -199.4), color=catwalk_col, climbable=True, wallrun=False)
         self._box((0.5, 17.25, -204.2), (6.95, 17.80, -197.3), color=floor_col, mat_type=1, climbable=True, wallrun=False)
 
@@ -538,13 +630,35 @@ class BlacksiteLevel:
         self._box((3.2, 18.75, -211.8), (6.98, 19.25, -208.4), color=catwalk_col, climbable=True, wallrun=False)
         self._box((0.2, 20.15, -222.9), (6.95, 20.70, -215.2), color=floor_col, mat_type=1, climbable=True, wallrun=False)
 
-        # LEG 7 (Upper North High-Altitude Platforming Chain, East -> West: y = 20.70 -> 24.00)
-        self._box((-5.6, 21.80, -221.8), (-1.2, 22.35, -217.2), color=catwalk_col, mat_type=1, climbable=True, wallrun=False)
-        self._box((-10.4, 22.65, -221.6), (-7.0, 23.20, -217.4), color=cover_col, climbable=True, wallrun=False)
+        # LEG 7 (Upper North Twin Counter-Timed Moving Shuttles, East -> West: y = 20.70 -> 24.00)
+        self.moving_platforms.append(MovingPlatform(
+            "leg7_east",
+            (-5.2, 21.45, -222.0), (-1.6, 21.97, -218.4),
+            travel_offset=(0.0, 0.0, 3.20),
+            period=5.2,
+            phase=0.0,
+            accent_color=(0.15, 0.92, 1.0),
+        ))
+        self.moving_platforms.append(MovingPlatform(
+            "leg7_west",
+            (-10.2, 22.10, -218.8), (-6.8, 22.62, -215.2),
+            travel_offset=(0.0, 0.85, -3.20),
+            period=5.2,
+            phase=0.35,
+            accent_color=(0.20, 1.0, 0.68),
+        ))
         self._box((-18.95, 23.45, -222.9), (-11.6, 24.00, -215.0), color=floor_col, mat_type=1, climbable=True, wallrun=False)
 
-        # LEG 8 (Final Summit Embedded Wall-Run & Mantle onto Central VTOL Extraction Helipad: y = 24.00 -> 26.80!)
-        self._box((-18.98, 24.90, -212.5), (-13.0, 25.45, -207.5), color=catwalk_col, mat_type=1, climbable=True, wallrun=False)
+        # LEG 8 (Final Summit Embedded Wall-Run & Ascending Extraction Ferry onto VTOL Helipad: y = 24.00 -> 26.80!)
+        self._box((-18.98, 24.90, -212.5), (-15.0, 25.45, -207.5), color=catwalk_col, mat_type=1, climbable=True, wallrun=False)
+        self.moving_platforms.append(MovingPlatform(
+            "leg8_summit",
+            (-14.8, 24.95, -212.1), (-12.2, 25.45, -207.9),
+            travel_offset=(1.20, 1.10, 0.0),
+            period=4.8,
+            phase=0.10,
+            accent_color=(0.20, 1.0, 0.62),
+        ))
         self._box((-10.8, 25.90, -214.8), (-1.2, 26.80, -205.2), color=(0.18, 0.23, 0.30), mat_type=1, climbable=True, wallrun=False)
 
         # Ascending 3D Tower Lights (automatically streamed by 3D proximity as player climbs!)
@@ -721,11 +835,30 @@ class BlacksiteLevel:
             Sniper(sniper_id=3, pos=(13.85, 2.80, -189.5), base_yaw_deg=-90.0, sweep_deg=24.0, phase_offset=4.2),
         ]
 
+    def get_moving_platform(self, platform_id: str | None) -> MovingPlatform | None:
+        if not platform_id:
+            return None
+        for mp in self.moving_platforms:
+            if mp.id == platform_id:
+                return mp
+        return None
+
+    def advance_kinematics(self, dt: float):
+        """Advance hydraulic doors and moving platforms prior to building active colliders."""
+        dt = min(dt, 0.05)
+        for d in self.doors:
+            d.update(dt)
+        for mp in self.moving_platforms:
+            mp.update(dt)
+        self._kinematics_advanced_this_step = True
+
     def get_active_colliders(self) -> list[AABB]:
         out = list(self.static_boxes)
         for d in self.doors:
             if d.open_progress < 0.92:
                 out.append(d.current_aabb())
+        for mp in self.moving_platforms:
+            out.append(mp.current_aabb())
         return out
 
     def get_zone_name(self, pos: np.ndarray) -> str:
@@ -786,12 +919,16 @@ class BlacksiteLevel:
         })
 
     def update(self, dt: float, player, guards: list[Guard], colliders: list[AABB], audio=None) -> list[dict]:
-        """Advance doors, thrown distraction bolts, sound ripples, checkpoints, & projectiles."""
+        """Advance doors (if not pre-stepped), thrown distraction bolts, sound ripples, checkpoints, & projectiles."""
         dt = min(dt, 0.05)
         extra_noises = []
 
-        for d in self.doors:
-            d.update(dt)
+        if not self._kinematics_advanced_this_step:
+            for d in self.doors:
+                d.update(dt)
+            for mp in self.moving_platforms:
+                mp.update(dt)
+        self._kinematics_advanced_this_step = False
 
         # Update sector checkpoints automatically as player progresses horizontally & vertically!
         for idx, cp in enumerate(self.checkpoints):

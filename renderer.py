@@ -470,6 +470,52 @@ class GameRenderer:
             hdr_pos = (float(c_mid[0]), float(door.closed_max[1]) + 0.14, float(c_mid[2]))
             self._draw_box(hdr_pos, (min(w_span * 0.62, 1.35), 0.12, hdr_z_thickness), hdr_col, mat_type=4)
 
+        # 2b. Draw Stage 5 Kinematic Moving Platforms, non-overlapping glow trim, & guide tracks
+        self._bind_panel_textures()
+        for mp in getattr(level, "moving_platforms", ()):
+            cur_min = mp.start_min + mp.offset
+            cur_max = mp.start_max + mp.offset
+            mc = (cur_min + cur_max) * 0.5
+            msz = cur_max - cur_min
+            sx, sy, sz_len = float(msz[0]), float(msz[1]), float(msz[2])
+
+            # Main moving deck
+            self._draw_box(mc, msz, mp.color, mat_type=1)
+
+            # Flush non-overlapping perimeter glow trim & underside thruster pad
+            trim_y = float(cur_max[1]) - 0.11
+            self._draw_box((float(cur_min[0]) - 0.032, trim_y, float(mc[2])), (0.06, 0.14, max(0.2, sz_len - 0.02)), mp.accent_color, mat_type=4)
+            self._draw_box((float(cur_max[0]) + 0.032, trim_y, float(mc[2])), (0.06, 0.14, max(0.2, sz_len - 0.02)), mp.accent_color, mat_type=4)
+            self._draw_box((float(mc[0]), trim_y, float(cur_min[2]) - 0.032), (max(0.2, sx - 0.02), 0.14, 0.06), mp.accent_color, mat_type=4)
+            self._draw_box((float(mc[0]), trim_y, float(cur_max[2]) + 0.032), (max(0.2, sx - 0.02), 0.14, 0.06), mp.accent_color, mat_type=4)
+            self._draw_box((float(mc[0]), float(cur_min[1]) - 0.055, float(mc[2])), (sx * 0.52, 0.10, sz_len * 0.52), mp.accent_color, mat_type=4)
+
+            # Static guide track & glowing endpoint bumpers
+            c0, c1 = mp.track_endpoints()
+            dx, dy, dz = float(c1[0] - c0[0]), float(c1[1] - c0[1]), float(c1[2] - c0[2])
+            horiz = math.hypot(dx, dz)
+            if horiz < 0.05:
+                y_bot = float(mp.start_min[1]) - 0.10
+                y_top = float(mp.start_max[1] + mp.travel_offset[1]) + 0.12
+                y_mid = 0.5 * (y_bot + y_top)
+                rail_h = max(0.3, y_top - y_bot)
+                rail_z = float(mp.start_max[2]) + 0.24
+                for rx in (float(c0[0]) - 0.95, float(c0[0]) + 0.95):
+                    self._draw_box((rx, y_mid, rail_z), (0.12, rail_h, 0.12), (0.14, 0.18, 0.24), mat_type=0)
+                    self._draw_box((rx, y_bot + 0.07, rail_z), (0.20, 0.14, 0.20), mp.accent_color, mat_type=4)
+                    self._draw_box((rx, y_top - 0.07, rail_z), (0.20, 0.14, 0.20), mp.accent_color, mat_type=4)
+            else:
+                rail_drop = sy * 0.5 + 0.19
+                p0 = np.array([float(c0[0]), float(c0[1]) - rail_drop, float(c0[2])], dtype=np.float32)
+                p1 = np.array([float(c1[0]), float(c1[1]) - rail_drop, float(c1[2])], dtype=np.float32)
+                mid = (p0 + p1) * 0.5
+                dist = max(0.1, float(np.linalg.norm(p1 - p0)))
+                ry = math.atan2(-dz, dx)
+                rz = math.atan2(dy, horiz)
+                self._draw_box(mid, (dist, 0.12, 0.14), (0.14, 0.18, 0.24), mat_type=0, rot_y=ry, rot_z=rz)
+                self._draw_box(p0, (0.22, 0.22, 0.26), mp.accent_color, mat_type=4)
+                self._draw_box(p1, (0.22, 0.22, 0.26), mp.accent_color, mat_type=4)
+
         # 3. Draw dropped magnetic keycard & Cipher's note
         if not level.keycard_collected:
             kp = level.keycard_pos

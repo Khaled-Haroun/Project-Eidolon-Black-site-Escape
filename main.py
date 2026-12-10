@@ -413,6 +413,7 @@ class BlacksiteEscapeGame:
             "crouch_just_pressed": crouch_just,
         }
 
+        self.level.advance_kinematics(dt)
         colliders = self.level.get_active_colliders()
         player_noises = self.player.update(dt, inputs, colliders, self.level, self.audio)
         world_noises = self.level.update(dt, self.player, self.guards, colliders, self.audio)

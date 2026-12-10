@@ -52,7 +52,7 @@ You wake up inside **Containment Cell B-07** in Sub-Level 4 of **Blacksite Aegis
 3. **Zone 3 — Biokinetics Research Atrium**: Navigate a multi-route stealth chamber (low maintenance vents, raised catwalks, or ground cover) guarded by a 3-unit squad to hack **Dossier 02**.
 4. **Zone 4 — Command Overwatch Vault**: Infiltrate the elite guard chamber to hack **Dossier 03** and trigger the Master Hangar Override.
 5. **Stage 4 — Sniper Overwatch Chasm**: Time your sprints between 3 solid cover walls separated by exposed gaps above an acid pit while 3 Overwatch Rail-Snipers scan from across the chasm.
-6. **Stage 5 — The Ascension Parkour Tower**: Ascend a 31.4-meter vertical shaft (3x the height of Stage 4) combining staggered vaults, continuous chevron wall-runs, a skybridge cryo-duct slide, and a final summit wall-run to the VTOL extraction beacon.
+6. **Stage 5 — The Ascension Parkour Tower**: Ascend a 31.4-meter vertical shaft (3x the height of Stage 4) combining staggered vaults, continuous chevron wall-runs, a skybridge cryo-duct slide, **5 timed moving platforms & hydraulic lifts**, and a final summit extraction ferry to the VTOL beacon.
 
 ---
 

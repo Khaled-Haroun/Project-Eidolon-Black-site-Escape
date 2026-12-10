@@ -77,6 +77,8 @@ class Player:
         self.mantle_keep_speed = 0.0
         self.can_ledge_hint = False
         self.wall_scramble_used = False
+        self.standing_platform_id: str | None = None
+        self.mantle_platform_id: str | None = None
 
         # Camera feel & juice
         self.camera_sensitivity = self.DEFAULT_SENSITIVITY
@@ -108,6 +110,8 @@ class Player:
         self.is_wall_running = False
         self.is_mantling = False
         self.wall_scramble_used = False
+        self.standing_platform_id = None
+        self.mantle_platform_id = None
         self.camera_roll = 0.0
         self.current_fov = 75.0
         self.health = 100.0
@@ -163,6 +167,30 @@ class Player:
         if audio:
             audio.play("damage")
 
+    def _apply_moving_platform_carry(self, level, colliders: list[AABB]):
+        """Carry the player smoothly with the currently ridden or mantled MovingPlatform."""
+        if self.is_mantling and self.mantle_platform_id:
+            mp = level.get_moving_platform(self.mantle_platform_id)
+            if mp is not None:
+                self.pos += mp.delta
+                self.mantle_start += mp.delta
+                self.mantle_target += mp.delta
+        elif self.on_ground and self.standing_platform_id:
+            mp = level.get_moving_platform(self.standing_platform_id)
+            if mp is not None:
+                self.pos += mp.delta
+                self._depenetrate_xz(self.RADIUS, self.collider_height, colliders)
+
+    def _inherit_platform_jump_velocity(self, level):
+        """Add subtle natural carry momentum when jumping or slide-jumping off a MovingPlatform."""
+        if self.standing_platform_id:
+            mp = level.get_moving_platform(self.standing_platform_id)
+            if mp is not None:
+                self.vel[0] += float(mp.vel[0]) * 0.35
+                self.vel[2] += float(mp.vel[2]) * 0.35
+                self.vel[1] += max(0.0, float(mp.vel[1]) * 0.35)
+            self.standing_platform_id = None
+
     def update(self, dt: float, inputs: dict, colliders: list[AABB], level, audio=None) -> list[dict]:
         """
         Advance parkour & stealth physics by dt seconds.
@@ -170,6 +198,9 @@ class Player:
         """
         dt = min(dt, 0.05)
         noise_events = []
+
+        # Carry player smoothly along any active moving platform
+        self._apply_moving_platform_carry(level, colliders)
 
         # Regenerate suit shield when out of fire
         self.time_since_hit += dt
@@ -241,6 +272,8 @@ class Player:
             if t >= 1.0:
                 self.is_mantling = False
                 self.on_ground = True
+                self.standing_platform_id = self.mantle_platform_id
+                self.mantle_platform_id = None
                 self.is_crouching = self.mantle_end_crouched
                 self.collider_height = self.CROUCH_HEIGHT if self.is_crouching else self.STAND_HEIGHT
                 self._depenetrate_xz(self.RADIUS, self.collider_height, colliders)
@@ -260,10 +293,10 @@ class Player:
             or (not self.on_ground and (inputs.get("jump_held", False) or inputs.get("forward", False)) and self.vel[1] < 5.6)
         )
         if want_climb and ledge_candidate is not None and not self.is_wall_running:
-            target_pos, end_crouch, delta_h = ledge_candidate
+            target_pos, end_crouch, delta_h, plat_id = ledge_candidate
             # Standing on ground: only mantle when jump was pressed (so walking along a crate doesn't auto-climb unexpectedly)
             if not self.on_ground or self.jump_buffer_timer > 0.0:
-                self._start_mantle(target_pos, end_crouch, delta_h, audio)
+                self._start_mantle(target_pos, end_crouch, delta_h, audio, platform_id=plat_id)
                 self.jump_buffer_timer = 0.0
                 self._update_camera_feel(dt, colliders)
                 self._compute_visibility(level)
@@ -310,6 +343,7 @@ class Player:
                 boost_spd = max(self.horizontal_speed(), 10.6)
                 self.vel[0] = self.slide_dir[0] * boost_spd
                 self.vel[2] = self.slide_dir[2] * boost_spd
+                self._inherit_platform_jump_velocity(level)
                 if self._can_uncrouch_to(self.STAND_HEIGHT, colliders) and not want_crouch:
                     self.is_crouching = False
                     self.crouch_toggle = False
@@ -467,6 +501,7 @@ class Player:
                         # Small forward sprint-jump boost
                         self.vel[0] = move_in[0] * (self.SPRINT_SPEED * 1.05)
                         self.vel[2] = move_in[2] * (self.SPRINT_SPEED * 1.05)
+                    self._inherit_platform_jump_velocity(level)
                     if audio:
                         audio.play("jump")
 
@@ -539,12 +574,14 @@ class Player:
         self.is_wall_running = False
         self.wall_side = 0
 
-    def _start_mantle(self, target_pos: np.ndarray, end_crouch: bool, delta_h: float, audio=None):
+    def _start_mantle(self, target_pos: np.ndarray, end_crouch: bool, delta_h: float, audio=None, platform_id: str | None = None):
         self.is_mantling = True
         self.is_sliding = False
         self.is_wall_running = False
         self.same_wall_cooldown = 0.0
         self.wall_scramble_used = False
+        self.standing_platform_id = None
+        self.mantle_platform_id = platform_id
         self.mantle_timer = 0.0
         # Half-ledge vaults (delta_h <= 1.25m) are fast & punchy (0.25s); high ledges take 0.37s
         self.mantle_duration = 0.25 if delta_h <= 1.25 else 0.37
@@ -616,7 +653,7 @@ class Player:
         """
         Detect climbable half-ledges and high ledges ahead (including angled corner approaches
         and generous airborne grab reach for vertical tower platforming).
-        Returns (target_feet_pos, end_crouched, delta_height) or None.
+        Returns (target_feet_pos, end_crouched, delta_height, platform_id) or None.
         """
         best = None
         best_dist = 999.0
@@ -678,7 +715,8 @@ class Player:
                             d_horiz = math.hypot(tx - float(self.pos[0]), tz - float(self.pos[2]))
                             if d_horiz < best_dist:
                                 best_dist = d_horiz
-                                best = (cand_pos, not stand_ok, delta_h)
+                                plat_id = box.tag[6:] if box.tag.startswith("mplat:") else None
+                                best = (cand_pos, not stand_ok, delta_h, plat_id)
             if best is not None:
                 return best
         return None
@@ -767,18 +805,22 @@ class Player:
         sub_dt = dt / float(n_steps)
 
         grounded_any = False
+        grounded_platform_id: str | None = None
         was_grounded = self.on_ground
 
         for _ in range(n_steps):
-            if self._substep_collide(sub_dt, r, h, was_grounded or grounded_any, colliders):
+            landed, landed_plat = self._substep_collide(sub_dt, r, h, was_grounded or grounded_any, colliders)
+            if landed:
                 grounded_any = True
+                grounded_platform_id = landed_plat
 
         self.on_ground = grounded_any
+        self.standing_platform_id = grounded_platform_id if grounded_any else None
 
         if self.pos[1] < -25.0:
             self.hit_hazard = True
 
-    def _substep_collide(self, sub_dt: float, r: float, h: float, can_step_up: bool, colliders: list[AABB]) -> bool:
+    def _substep_collide(self, sub_dt: float, r: float, h: float, can_step_up: bool, colliders: list[AABB]) -> tuple[bool, str | None]:
         skin = 0.002
 
         # 1. Move & resolve X
@@ -793,6 +835,7 @@ class Player:
         prev_y = float(self.pos[1])
         self.pos[1] += self.vel[1] * sub_dt
         landed = False
+        landed_platform_id: str | None = None
 
         # Slightly narrower XZ footprint during Y pass so flush vertical walls NEVER trigger Y resolution
         r_y = r - 0.006
@@ -814,6 +857,7 @@ class Player:
                     self.pos[1] = float(box.max_pt[1])
                     self.vel[1] = 0.0
                     landed = True
+                    landed_platform_id = box.tag[6:] if box.tag.startswith("mplat:") else None
                     b_min[1] = self.pos[1]
                     b_max[1] = self.pos[1] + h
             else:
@@ -826,7 +870,7 @@ class Player:
 
         # 4. Horizontal corner/pinch safety depenetration (never pushes downward!)
         self._depenetrate_xz(r, h, colliders)
-        return landed
+        return landed, landed_platform_id
 
     def _resolve_horizontal(self, axis: int, r: float, h: float, skin: float, can_step_up: bool, colliders: list[AABB]):
         b_min = np.array([self.pos[0] - r, self.pos[1] + 0.04, self.pos[2] - r], dtype=np.float32)
