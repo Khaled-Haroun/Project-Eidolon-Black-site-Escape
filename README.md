@@ -110,7 +110,7 @@ You wake up inside **Containment Cell B-07** in Sub-Level 4 of **Blacksite Aegis
 | **V** | **Toggle Guard Vision POV Cones** *(ON / OFF)* |
 | **M** | **Toggle Gameplay Music** *(ON / OFF)* |
 | **F1 / F2** | Toggle **Wireframe (`EBO`)** / **Texture Filter (`GL_NEAREST` <-> `GL_LINEAR_MIPMAP_LINEAR`)** |
-| **Tab / R / F10 / Esc** | Toggle Objective Waypoint / Checkpoint Respawn / Full Restart / Pause |
+| **Tab / R / F10 / Esc** | Toggle Objective Waypoint / Checkpoint Respawn / Full Restart / Pause *(includes Camera Sensitivity slider)* |
 
 ---
 

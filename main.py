@@ -63,6 +63,7 @@ class BlacksiteEscapeGame:
         self.last_mouse_y = height * 0.5
         self.mouse_dx = 0.0
         self.mouse_dy = 0.0
+        self.dragging_sens_slider = False
 
         glfw.set_framebuffer_size_callback(self.window, self._on_resize)
         glfw.set_key_callback(self.window, self._on_key)
@@ -75,12 +76,18 @@ class BlacksiteEscapeGame:
 
     def restart_full_mission(self, start_on_title: bool = False):
         prev_sprint_toggle = getattr(self, "player", None) is not None and self.player.sprint_toggle_mode
+        prev_sens = (
+            self.player.camera_sensitivity
+            if getattr(self, "player", None) is not None
+            else Player.DEFAULT_SENSITIVITY
+        )
         self.level = BlacksiteLevel()
         self.renderer.build_level_meshes(self.level.static_boxes)
         self.guards = self.level.create_guards()
         self.snipers = self.level.create_snipers()
         self.player = Player(self.level.player_spawn, self.level.player_spawn_yaw)
         self.player.sprint_toggle_mode = prev_sprint_toggle
+        self.player.set_camera_sensitivity(prev_sens)
 
         self.game_time = 0.0
         self.run_elapsed = 0.0
@@ -116,6 +123,7 @@ class BlacksiteEscapeGame:
 
     def _set_mode(self, new_mode: str):
         self.mode = new_mode
+        self.dragging_sens_slider = False
         if new_mode == "PLAYING":
             self.first_mouse = True
             glfw.set_input_mode(self.window, glfw.CURSOR, glfw.CURSOR_DISABLED)
@@ -137,10 +145,27 @@ class BlacksiteEscapeGame:
         elif action == glfw.RELEASE:
             self.keys_down.discard(key)
 
+    def _window_to_hud(self, xpos: float, ypos: float) -> tuple[float, float]:
+        win_w, win_h = glfw.get_window_size(self.window)
+        hx = (xpos / max(1, win_w)) * self.renderer.hud_w
+        hy = (ypos / max(1, win_h)) * self.renderer.hud_h
+        return hx, hy
+
+    def _update_sensitivity_from_hud_x(self, hx: float):
+        x0, _, x1, _ = self.renderer.get_pause_sensitivity_bar_rect()
+        t = max(0.0, min(1.0, (hx - x0) / max(1.0, float(x1 - x0))))
+        val = self.player.MIN_SENSITIVITY + t * (self.player.MAX_SENSITIVITY - self.player.MIN_SENSITIVITY)
+        if abs(val - self.player.DEFAULT_SENSITIVITY) <= 0.02:
+            val = self.player.DEFAULT_SENSITIVITY
+        self.player.set_camera_sensitivity(val)
+
     def _on_cursor_pos(self, window, xpos: float, ypos: float):
         if self.mode != "PLAYING":
             self.last_mouse_x = xpos
             self.last_mouse_y = ypos
+            if self.mode == "PAUSED" and self.dragging_sens_slider:
+                hx, _ = self._window_to_hud(xpos, ypos)
+                self._update_sensitivity_from_hud_x(hx)
             return
         if self.first_mouse:
             self.last_mouse_x = xpos
@@ -153,10 +178,21 @@ class BlacksiteEscapeGame:
         self.last_mouse_y = ypos
 
     def _on_mouse_button(self, window, button: int, action: int, mods: int):
-        if action == glfw.PRESS and button == glfw.MOUSE_BUTTON_LEFT:
+        if button != glfw.MOUSE_BUTTON_LEFT:
+            return
+        if action == glfw.PRESS:
             if self.mode == "TITLE":
                 self._set_mode("PLAYING")
                 self.show_toast("CIPHER WHISPER: Grab the magnetic keycard by the cell door [E]!", 6.5)
+            elif self.mode == "PAUSED":
+                cx_pos, cy_pos = glfw.get_cursor_pos(self.window)
+                hx, hy = self._window_to_hud(cx_pos, cy_pos)
+                x0, y0, x1, y1 = self.renderer.get_pause_sensitivity_bar_rect()
+                if (x0 - 16) <= hx <= (x1 + 16) and (y0 - 16) <= hy <= (y1 + 16):
+                    self.dragging_sens_slider = True
+                    self._update_sensitivity_from_hud_x(hx)
+        elif action == glfw.RELEASE:
+            self.dragging_sens_slider = False
 
     def _on_scroll(self, window, xoffset: float, yoffset: float):
         """Mouse wheel Tactical Recon Zoom (CS352 glutils.Camera scroll_callback)."""
@@ -215,6 +251,10 @@ class BlacksiteEscapeGame:
         elif self.mode == "PAUSED":
             if glfw.KEY_ESCAPE in jp or glfw.KEY_ENTER in jp:
                 self._set_mode("PLAYING")
+            elif glfw.KEY_LEFT in jp or glfw.KEY_MINUS in jp:
+                self.player.set_camera_sensitivity(round(self.player.camera_sensitivity - 0.05, 2))
+            elif glfw.KEY_RIGHT in jp or glfw.KEY_EQUAL in jp:
+                self.player.set_camera_sensitivity(round(self.player.camera_sensitivity + 0.05, 2))
             elif glfw.KEY_R in jp:
                 self.respawn_at_checkpoint()
             elif glfw.KEY_F10 in jp:
@@ -464,6 +504,7 @@ class BlacksiteEscapeGame:
                 "death_reason": self.death_reason,
                 "stats": self.stats,
                 "music_on": self.audio.music_enabled,
+                "dragging_sens": self.dragging_sens_slider,
             })
 
             glfw.swap_buffers(self.window)

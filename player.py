@@ -31,6 +31,11 @@ class Player:
     GRAVITY = 20.5
     JUMP_SPEED = 7.55
 
+    BASE_MOUSE_SENS = 0.0022
+    MIN_SENSITIVITY = 0.20
+    DEFAULT_SENSITIVITY = 1.00
+    MAX_SENSITIVITY = 2.50
+
     def __init__(self, spawn_pos, spawn_yaw: float = 0.0):
         self.pos = np.array(spawn_pos, dtype=np.float32)  # Feet center (x, y, z)
         self.vel = np.zeros(3, dtype=np.float32)
@@ -74,6 +79,7 @@ class Player:
         self.wall_scramble_used = False
 
         # Camera feel & juice
+        self.camera_sensitivity = self.DEFAULT_SENSITIVITY
         self.camera_roll = 0.0
         self.current_fov = 75.0
         self.bob_phase = 0.0
@@ -138,9 +144,15 @@ class Player:
             return "SPRINTING"
         return "READY"
 
-    def apply_mouse_delta(self, dx: float, dy: float, sensitivity: float = 0.0022):
-        self.yaw += dx * sensitivity
-        self.pitch -= dy * sensitivity
+    def set_camera_sensitivity(self, value: float) -> float:
+        """Clamp and update camera look sensitivity multiplier."""
+        self.camera_sensitivity = max(self.MIN_SENSITIVITY, min(self.MAX_SENSITIVITY, float(value)))
+        return self.camera_sensitivity
+
+    def apply_mouse_delta(self, dx: float, dy: float, sensitivity: float | None = None):
+        eff_sens = (self.BASE_MOUSE_SENS * self.camera_sensitivity) if sensitivity is None else sensitivity
+        self.yaw += dx * eff_sens
+        self.pitch -= dy * eff_sens
         max_pitch = math.radians(86.0)
         self.pitch = max(-max_pitch, min(max_pitch, self.pitch))
 

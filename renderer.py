@@ -238,6 +238,11 @@ class GameRenderer:
         self.ui_mode = (self.ui_mode % 3) + 1
         return self.ui_mode
 
+    def get_pause_sensitivity_bar_rect(self) -> tuple[int, int, int, int]:
+        """Return HUD-space bounding rect (x0, y0, x1, y1) of the pause menu camera sensitivity track."""
+        cx, cy = self.hud_w // 2, self.hud_h // 2
+        return (cx - 270, cy + 158, cx + 270, cy + 176)
+
     def _get_colored_cube(self, color_key, mat_type: int = 0) -> IndexedMesh:
         key = (round(color_key[0], 2), round(color_key[1], 2), round(color_key[2], 2), int(mat_type))
         mesh = self.unit_cubes.get(key)
@@ -782,6 +787,8 @@ class GameRenderer:
             self.ui_mode,
             self.show_guard_cones,
             player.sprint_toggle_mode,
+            round(player.camera_sensitivity, 3),
+            bool(hud_state.get("dragging_sens", False)),
             hud_state.get("music_on", True),
             id(hud_state.get("active_terminal")),
             hud_state.get("death_reason", ""),
@@ -1097,8 +1104,8 @@ class GameRenderer:
     def _draw_pause_modal(self, draw: ImageDraw.ImageDraw, hud_state: dict):
         draw.rectangle([0, 0, self.hud_w, self.hud_h], fill=(4, 8, 15, 190))
         cx, cy = self.hud_w // 2, self.hud_h // 2
-        draw.rounded_rectangle([cx - 310, cy - 205, cx + 310, cy + 205], radius=12, fill=(12, 20, 32, 245), outline=(65, 220, 255, 235), width=3)
-        draw.text((cx - 95, cy - 180), "GAME PAUSED", font=self.fonts["lg"], fill=(85, 235, 255, 255))
+        draw.rounded_rectangle([cx - 330, cy - 238, cx + 330, cy + 238], radius=12, fill=(12, 20, 32, 245), outline=(65, 220, 255, 235), width=3)
+        draw.text((cx - 95, cy - 214), "GAME PAUSED", font=self.fonts["lg"], fill=(85, 235, 255, 255))
         player = hud_state["player"]
         sp_mode = "TOGGLE SHIFT" if player.sprint_toggle_mode else "HOLD SHIFT"
         cone_mode = "ON" if self.show_guard_cones else "OFF"
@@ -1113,10 +1120,36 @@ class GameRenderer:
             "[F1 / F2]      Toggle Wireframe / Texture Filter",
             "[F10 / X]      Restart Full Mission [F10]  |  Quit [X]",
         ]
-        yy = cy - 125
+        yy = cy - 160
         for ln in lines:
             draw.text((cx - 270, yy), ln, font=self.fonts["sm_b"], fill=(225, 240, 252, 245))
-            yy += 35
+            yy += 33
+
+        # Divider above interactive Camera Sensitivity bar
+        draw.line([(cx - 270, cy + 112), (cx + 270, cy + 112)], fill=(55, 165, 205, 140), width=1)
+        draw.text((cx - 270, cy + 124), "CAMERA SENSITIVITY", font=self.fonts["sm_b"], fill=(195, 232, 252, 245))
+        sens_txt = f"{int(round(player.camera_sensitivity * 100))}%  ({player.camera_sensitivity:.2f}x)"
+        draw.text((cx + 128, cy + 124), sens_txt, font=self.fonts["sm_b"], fill=(85, 240, 255, 255))
+
+        x0, y0, x1, y1 = self.get_pause_sensitivity_bar_rect()
+        draw.rounded_rectangle([x0, y0, x1, y1], radius=8, fill=(20, 32, 46, 235), outline=(65, 185, 225, 195), width=2)
+
+        t_def = (player.DEFAULT_SENSITIVITY - player.MIN_SENSITIVITY) / (player.MAX_SENSITIVITY - player.MIN_SENSITIVITY)
+        def_x = int(x0 + t_def * (x1 - x0))
+        draw.line([(def_x, y0 - 3), (def_x, y1 + 3)], fill=(140, 205, 235, 150), width=2)
+
+        t = max(0.0, min(1.0, (player.camera_sensitivity - player.MIN_SENSITIVITY) / (player.MAX_SENSITIVITY - player.MIN_SENSITIVITY)))
+        knob_x = int(x0 + t * (x1 - x0))
+        if knob_x > x0 + 4:
+            draw.rounded_rectangle([x0 + 2, y0 + 2, min(x1 - 2, knob_x), y1 - 2], radius=6, fill=(45, 215, 245, 230))
+
+        dragging = bool(hud_state.get("dragging_sens", False))
+        knob_y = (y0 + y1) // 2
+        kr = 13 if dragging else 11
+        outline_col = (255, 255, 255, 255) if dragging else (175, 248, 255, 245)
+        draw.ellipse([knob_x - kr, knob_y - kr, knob_x + kr, knob_y + kr], fill=(75, 240, 255, 255), outline=outline_col, width=2)
+
+        draw.text((cx - 196, cy + 194), "Click / drag bar or press [LEFT / RIGHT] to adjust", font=self.fonts["xs"], fill=(155, 205, 230, 220))
 
     def _draw_caught_modal(self, draw: ImageDraw.ImageDraw, hud_state: dict):
         draw.rectangle([0, 0, self.hud_w, self.hud_h], fill=(35, 6, 10, 210))
