@@ -127,6 +127,48 @@ class BlacksiteLevel:
         if y_max > door_y1:
             self._box((door_x0, door_y1, z0), (door_x1, y_max, z1), color=color, climbable=False, wallrun=False)
 
+    def _wall_with_embedded_panels(
+        self,
+        axis: str,
+        fixed_min: float,
+        fixed_max: float,
+        u_min: float,
+        u_max: float,
+        y_min: float,
+        y_max: float,
+        panels: list[tuple[float, float, float, float]],
+        wall_color,
+        wall_wallrun: bool = False,
+        panel_color=(0.14, 0.24, 0.34),
+    ):
+        """
+        Build a solid wall with rectangular cutouts filled flush by non-overlapping
+        chevron wall-run panels (mat_type=2), eliminating any protruding seam or Z-fighting.
+        """
+        u_cuts = sorted({float(u_min), float(u_max)} | {float(v) for p in panels for v in (p[0], p[2])})
+        y_cuts = sorted({float(y_min), float(y_max)} | {float(v) for p in panels for v in (p[1], p[3])})
+
+        for i in range(len(u_cuts) - 1):
+            u0, u1 = u_cuts[i], u_cuts[i + 1]
+            if u1 - u0 < 1e-4:
+                continue
+            um = 0.5 * (u0 + u1)
+            for j in range(len(y_cuts) - 1):
+                y0, y1 = y_cuts[j], y_cuts[j + 1]
+                if y1 - y0 < 1e-4:
+                    continue
+                ym = 0.5 * (y0 + y1)
+                is_panel = any(pu0 <= um <= pu1 and py0 <= ym <= py1 for pu0, py0, pu1, py1 in panels)
+                if axis == "x":
+                    mn, mx = (fixed_min, y0, u0), (fixed_max, y1, u1)
+                else:
+                    mn, mx = (u0, y0, fixed_min), (u1, y1, fixed_max)
+
+                if is_panel:
+                    self._box(mn, mx, color=panel_color, mat_type=2, climbable=False, wallrun=True)
+                else:
+                    self._box(mn, mx, color=wall_color, mat_type=0, climbable=False, wallrun=wall_wallrun)
+
     def _build_world(self):
         wall_col = (0.24, 0.28, 0.35)
         dark_wall = (0.17, 0.20, 0.26)
@@ -255,7 +297,13 @@ class BlacksiteLevel:
         self._box((-14.0, -4.0, -118.0), (14.0, 1.2, -78.0), color=floor_col, mat_type=1, climbable=False, wallrun=False)
         self._box((-14.0, 9.5, -118.0), (14.0, 11.0, -78.0), color=dark_wall, climbable=False, wallrun=False)
         self._box((-16.0, -4.0, -118.25), (-14.0, 11.0, -77.75), color=wall_col, climbable=False, wallrun=True)
-        self._box((14.0, -4.0, -118.25), (16.0, 11.0, -77.75), color=wall_col, climbable=False, wallrun=True)
+        # East Wall of Biokinetics Atrium with the East Wall-Run Chevron Panel embedded completely flush
+        self._wall_with_embedded_panels(
+            "x", 14.0, 16.0, -118.25, -77.75, -4.0, 11.0,
+            panels=[(-104.5, 3.6, -94.5, 7.6)],
+            wall_color=wall_col,
+            wall_wallrun=True,
+        )
 
         # Central Raised Lookout Dais
         self._box((-2.8, 1.2, -98.0), (2.8, 2.35, -92.0), color=catwalk_col, climbable=True, wallrun=False)
@@ -269,11 +317,10 @@ class BlacksiteLevel:
         self._box((-13.98, 2.35, -106.5), (-11.3, 5.2, -83.5), color=dark_wall, climbable=True, wallrun=False)
         self._box((-11.8, 1.2, -104.5), (-11.3, 2.35, -85.5), color=dark_wall, climbable=False, wallrun=False)
 
-        # East High Parkour Route (trimmed flush so catwalks & chevron wall never overlap!)
+        # East High Parkour Route (catwalks flush with embedded East Chevron wall-run panel!)
         self._box((9.8, 1.2, -82.2), (12.2, 2.30, -80.2), color=cover_col, climbable=True, wallrun=False)
         self._box((11.2, 1.2, -85.2), (13.8, 3.35, -82.4), color=cover_col, climbable=True, wallrun=False)
         self._box((10.8, 3.95, -94.5), (13.98, 4.25, -85.2), color=catwalk_col, mat_type=1, climbable=True, wallrun=False)
-        self._box((13.38, 3.6, -104.5), (13.98, 7.6, -94.5), color=(0.14, 0.24, 0.34), mat_type=2, climbable=False, wallrun=True)
         self._box((9.5, 3.95, -110.5), (13.98, 4.25, -104.5), color=catwalk_col, mat_type=1, climbable=True, wallrun=False)
 
         # Terminal 2 Armored Observation Alcove (connected solid front wall shielding Dossier 2/3, entered from open rear)
@@ -419,8 +466,14 @@ class BlacksiteLevel:
             self._light((14.8, 4.9, zc), 17.0, (1.0, 0.72, 0.46))
         self._light((2.0, -3.5, -175.0), 24.0, (0.10, 0.92, 0.82))
 
-        # Partition to Stage 5 (Ascension Parkour Tower) at z = -197.0 (doorway centered on West walkway x = -14.0!)
-        self._partition_z_with_door(-197.0, 0.5, -19.0, 19.0, 1.2, 33.8, -15.8, -12.2, 4.5, color=wall_col)
+        # Partition to Stage 5 (Ascension Parkour Tower) at z = -197.0 (lower doorway + upper wall with Leg 5 panel embedded flush!)
+        self._partition_z_with_door(-197.0, 0.5, -19.0, 19.0, 1.2, 4.5, -15.8, -12.2, 4.5, color=wall_col)
+        self._wall_with_embedded_panels(
+            "z", -197.25, -196.75, -19.0, 19.0, 4.5, 33.8,
+            panels=[(-6.8, 13.8, 0.5, 20.4)],
+            wall_color=wall_col,
+            wall_wallrun=False,
+        )
         self._box((-19.0, -8.5, -197.25), (19.0, 1.2, -196.75), color=dark_wall, climbable=False, wallrun=False)
         self.doors.append(HydraulicDoor(
             "door_zone6",
@@ -437,8 +490,19 @@ class BlacksiteLevel:
         # ==================================================================
         self._box((-19.0, -4.0, -223.0), (7.0, 1.2, -197.25), color=floor_col, mat_type=1, climbable=False, wallrun=False)
         self._box((-19.0, 32.6, -223.0), (7.0, 33.8, -197.25), color=dark_wall, climbable=False, wallrun=False)
-        self._box((-21.0, -4.0, -223.5), (-19.0, 33.8, -197.25), color=wall_col, climbable=False, wallrun=False)
-        self._box((7.0, -4.0, -223.5), (9.0, 33.8, -197.25), color=wall_col, climbable=False, wallrun=False)
+        # Outer West & East Tower Walls with all 4 Chevron Wall-Run Panels embedded completely flush (zero Z-fighting!)
+        self._wall_with_embedded_panels(
+            "x", -21.0, -19.0, -223.5, -197.25, -4.0, 33.8,
+            panels=[(-215.2, 9.4, -203.8, 16.0), (-215.2, 23.2, -203.8, 29.8)],
+            wall_color=wall_col,
+            wall_wallrun=False,
+        )
+        self._wall_with_embedded_panels(
+            "x", 7.0, 9.0, -223.5, -197.25, -4.0, 33.8,
+            panels=[(-215.2, 4.6, -203.8, 11.2), (-215.2, 17.0, -203.8, 23.8)],
+            wall_color=wall_col,
+            wall_wallrun=False,
+        )
         self._box((-21.0, -4.0, -225.0), (9.0, 33.8, -223.0), color=wall_col, climbable=False, wallrun=False)
 
         # Central Structural Reactor Column supporting the Summit VTOL Helipad
@@ -449,9 +513,8 @@ class BlacksiteLevel:
         self._box((-5.8, 1.2, -202.8), (-1.8, 3.95, -198.2), color=catwalk_col, mat_type=1, climbable=True, wallrun=False)
         self._box((-0.2, 4.85, -204.2), (6.95, 5.40, -197.3), color=floor_col, mat_type=1, climbable=True, wallrun=False)
 
-        # LEG 2 (Lower East Chevron Wall-Run, South -> North: y = 5.40 -> 8.10)
-        self._box((6.35, 4.6, -215.15), (7.06, 11.2, -204.25), color=(0.14, 0.24, 0.34), mat_type=2, climbable=False, wallrun=True)
-        self._box((3.2, 6.25, -212.2), (6.32, 6.75, -208.8), color=catwalk_col, climbable=True, wallrun=False)
+        # LEG 2 (Lower East Embedded Chevron Wall-Run, South -> North: y = 5.40 -> 8.10)
+        self._box((3.2, 6.25, -212.2), (6.98, 6.75, -208.8), color=catwalk_col, climbable=True, wallrun=False)
         self._box((0.5, 7.55, -222.9), (6.95, 8.10, -215.2), color=floor_col, mat_type=1, climbable=True, wallrun=False)
 
         # LEG 3 (North Skybridge Crouch-Slide Under Cryo-Duct + Slide-Jump, East -> West: y = 8.10 -> 10.10)
@@ -462,20 +525,17 @@ class BlacksiteLevel:
         self._box((-12.55, 8.45, -217.2), (-10.4, 9.00, -214.8), color=cover_col, climbable=True, wallrun=False)
         self._box((-18.95, 9.55, -222.9), (-12.6, 10.10, -215.0), color=floor_col, mat_type=1, climbable=True, wallrun=False)
 
-        # LEG 4 (Lower West Chevron Wall-Run, North -> South: y = 10.10 -> 13.00 Mid-Tower Checkpoint Deck)
-        self._box((-19.06, 9.4, -214.95), (-18.35, 16.0, -204.25), color=(0.14, 0.24, 0.34), mat_type=2, climbable=False, wallrun=True)
-        self._box((-18.32, 11.05, -211.8), (-15.2, 11.55, -208.4), color=catwalk_col, climbable=True, wallrun=False)
+        # LEG 4 (Lower West Embedded Chevron Wall-Run, North -> South: y = 10.10 -> 13.00 Mid-Tower Checkpoint Deck)
+        self._box((-18.98, 11.05, -211.8), (-15.2, 11.55, -208.4), color=catwalk_col, climbable=True, wallrun=False)
         self._box((-18.95, 12.45, -204.2), (-11.8, 13.00, -197.3), color=floor_col, mat_type=1, climbable=True, wallrun=False)
 
-        # LEG 5 (Mid-South Vault + Chevron Wall-Run Crossover, West -> East: y = 13.00 -> 17.80)
+        # LEG 5 (Mid-South Vault + Embedded Chevron Wall-Run Crossover, West -> East: y = 13.00 -> 17.80)
         self._box((-10.4, 12.45, -202.8), (-6.8, 14.55, -198.0), color=cover_col, climbable=True, wallrun=False)
-        self._box((-6.75, 13.8, -197.88), (0.45, 20.4, -197.18), color=(0.14, 0.24, 0.34), mat_type=2, climbable=False, wallrun=True)
         self._box((-4.6, 15.65, -202.8), (-1.2, 16.20, -199.4), color=catwalk_col, climbable=True, wallrun=False)
         self._box((0.5, 17.25, -204.2), (6.95, 17.80, -197.3), color=floor_col, mat_type=1, climbable=True, wallrun=False)
 
-        # LEG 6 (Upper East Chevron Wall-Run, South -> North: y = 17.80 -> 20.70)
-        self._box((6.35, 17.0, -215.15), (7.06, 23.8, -204.25), color=(0.14, 0.24, 0.34), mat_type=2, climbable=False, wallrun=True)
-        self._box((3.2, 18.75, -211.8), (6.32, 19.25, -208.4), color=catwalk_col, climbable=True, wallrun=False)
+        # LEG 6 (Upper East Embedded Chevron Wall-Run, South -> North: y = 17.80 -> 20.70)
+        self._box((3.2, 18.75, -211.8), (6.98, 19.25, -208.4), color=catwalk_col, climbable=True, wallrun=False)
         self._box((0.2, 20.15, -222.9), (6.95, 20.70, -215.2), color=floor_col, mat_type=1, climbable=True, wallrun=False)
 
         # LEG 7 (Upper North High-Altitude Platforming Chain, East -> West: y = 20.70 -> 24.00)
@@ -483,9 +543,8 @@ class BlacksiteLevel:
         self._box((-10.4, 22.65, -221.6), (-7.0, 23.20, -217.4), color=cover_col, climbable=True, wallrun=False)
         self._box((-18.95, 23.45, -222.9), (-11.6, 24.00, -215.0), color=floor_col, mat_type=1, climbable=True, wallrun=False)
 
-        # LEG 8 (Final Summit Wall-Run & Mantle onto Central VTOL Extraction Helipad: y = 24.00 -> 26.80!)
-        self._box((-19.06, 23.2, -214.95), (-18.35, 29.8, -206.0), color=(0.14, 0.24, 0.34), mat_type=2, climbable=False, wallrun=True)
-        self._box((-18.32, 24.90, -212.5), (-13.0, 25.45, -207.5), color=catwalk_col, mat_type=1, climbable=True, wallrun=False)
+        # LEG 8 (Final Summit Embedded Wall-Run & Mantle onto Central VTOL Extraction Helipad: y = 24.00 -> 26.80!)
+        self._box((-18.98, 24.90, -212.5), (-13.0, 25.45, -207.5), color=catwalk_col, mat_type=1, climbable=True, wallrun=False)
         self._box((-10.8, 25.90, -214.8), (-1.2, 26.80, -205.2), color=(0.18, 0.23, 0.30), mat_type=1, climbable=True, wallrun=False)
 
         # Ascending 3D Tower Lights (automatically streamed by 3D proximity as player climbs!)

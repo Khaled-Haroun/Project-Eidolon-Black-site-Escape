@@ -99,8 +99,8 @@ You wake up inside **Containment Cell B-07** in Sub-Level 4 of **Blacksite Aegis
 | **W A S D** | Move |
 | **Mouse** *(or Arrow Keys)* | Look around |
 | **Mouse Scroll Wheel** | **Tactical Recon Zoom** *(FOV zoom)* |
-| **Left Shift** | **Sprint** *(Hold or Toggle — press **T** to switch)* |
-| **T** | Switch Sprint Input (**Hold Shift** <-> **Toggle Shift**) |
+| **Left Shift** | **Sprint** *(Toggle by default — stays active across crouching, jumping & falling until toggled again; press **T** for Hold Shift)* |
+| **T** | Switch Sprint Input (**Toggle Shift** <-> **Hold Shift**) |
 | **Space** | **Jump** / **Climb Half-Ledge & High Ledge** / **Wall-Run & Wall-Jump** |
 | **Left Ctrl** or **C** | **Silent Crouch** *(stealth)* / **Crouch-Slide** *(while sprinting)* |
 | **E** | **Interact** *(Pick up Keycard, Open Doors, Hack Dossiers 1–3)* |
@@ -138,5 +138,13 @@ Project-Eidolon-Black-site-Escape/
 ├── requirements.txt            # Python package dependencies
 ├── shaders/                    # External GLSL 3.3 vertex & fragment shaders
 ├── resources/                  # Procedural PBR-lite textures, Eidolon .obj/.mtl, & generator script
-└── assets/clips/               # Gameplay showcase GIFs
+├── assets/clips/               # Gameplay showcase GIFs
+└── LICENSE                     # Proprietary license (All Rights Reserved)
 ```
+
+---
+
+## License
+
+Copyright (c) 2026 Khaled Haroun — **All Rights Reserved**.  
+See [LICENSE](LICENSE) for full terms. Unauthorized copying, modification, redistribution, or re-uploading any part of this repository to other repositories is strictly prohibited without prior written permission.

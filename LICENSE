@@ -1,0 +1,33 @@
+Proprietary License — All Rights Reserved
+
+Copyright (c) 2026 Khaled Haroun (Khaled-Haroun)
+All Rights Reserved.
+
+This software and all associated files in Project Eidolon: Blacksite Escape —
+including without limitation all Python source code, GLSL shaders, textures,
+3D models, audio generators/assets, gameplay media clips, and documentation
+(collectively, the "Software") — are the exclusive intellectual property of
+Khaled Haroun ("Copyright Holder").
+
+NO LICENSE GRANTED:
+Without prior express written permission from the Copyright Holder, you may NOT:
+  1. Copy, clone for reuse, reproduce, duplicate, or mirror the Software or
+     any substantial portion thereof;
+  2. Upload, publish, host, or re-distribute the Software (in whole or in part)
+     to any other GitHub repository, code hosting platform, package registry,
+     or file-sharing service;
+  3. Modify, adapt, translate, reverse-engineer for redistribution, or create
+     derivative works based upon the Software;
+  4. Sell, sublicense, rent, lease, or use the Software in any commercial,
+     academic, or personal project.
+
+Subject solely to GitHub's Terms of Service where hosted as a public repository,
+permission to view the source code on GitHub does NOT grant any right or license
+to copy, reuse, incorporate, or redistribute any part of the Software elsewhere.
+
+DISCLAIMER OF WARRANTY:
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING
+FROM OR IN CONNECTION WITH THE SOFTWARE.

@@ -75,7 +75,11 @@ class BlacksiteEscapeGame:
         self.restart_full_mission(start_on_title=True)
 
     def restart_full_mission(self, start_on_title: bool = False):
-        prev_sprint_toggle = getattr(self, "player", None) is not None and self.player.sprint_toggle_mode
+        prev_sprint_toggle = (
+            self.player.sprint_toggle_mode
+            if getattr(self, "player", None) is not None
+            else True
+        )
         prev_sens = (
             self.player.camera_sensitivity
             if getattr(self, "player", None) is not None

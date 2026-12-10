@@ -71,13 +71,24 @@ def _append_indexed_box(verts_out: list, indices_out: list, min_pt, max_pt, colo
         ((0, -1, 0), [(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)], dx, dz),
     ]
 
+    use_world_space_uv = world_uv and (int(round(m)) != 2)
     for (nx, ny, nz), corners, span_u, span_v in faces:
-        u1 = span_u * uv_scale if world_uv else 1.0
-        v1 = span_v * uv_scale if world_uv else 1.0
-        uvs = [(0.0, 0.0), (u1, 0.0), (u1, v1), (0.0, v1)]
         base_idx = len(verts_out) // 12
-        for (px, py, pz), (u, v) in zip(corners, uvs):
-            verts_out.extend([px, py, pz, nx, ny, nz, u, v, r, g, b, m])
+        if use_world_space_uv:
+            for px, py, pz in corners:
+                if nz != 0:
+                    u, v = px * uv_scale, py * uv_scale
+                elif nx != 0:
+                    u, v = pz * uv_scale, py * uv_scale
+                else:
+                    u, v = px * uv_scale, pz * uv_scale
+                verts_out.extend([px, py, pz, nx, ny, nz, u, v, r, g, b, m])
+        else:
+            u1 = span_u * uv_scale if world_uv else 1.0
+            v1 = span_v * uv_scale if world_uv else 1.0
+            uvs = [(0.0, 0.0), (u1, 0.0), (u1, v1), (0.0, v1)]
+            for (px, py, pz), (u, v) in zip(corners, uvs):
+                verts_out.extend([px, py, pz, nx, ny, nz, u, v, r, g, b, m])
         indices_out.extend([base_idx, base_idx + 1, base_idx + 2, base_idx, base_idx + 2, base_idx + 3])
 
 
@@ -1025,7 +1036,7 @@ class GameRenderer:
             parkour_state = player.get_parkour_badge()
             badge_col = (60, 245, 255, 255) if parkour_state in ("WALL RUN", "CROUCH SLIDE", "LEDGE CLIMB") else (225, 240, 255, 240)
             draw.text((self.hud_w - 332, self.hud_h - 110), f"STATE // {parkour_state}", font=self.fonts["sm_b"], fill=badge_col)
-            sp_lbl = "TOGGLE" if player.sprint_toggle_mode else "HOLD"
+            sp_lbl = ("TOGGLE:ON" if player.sprint_latched else "TOGGLE:OFF") if player.sprint_toggle_mode else "HOLD"
             draw.text((self.hud_w - 332, self.hud_h - 80), f"SPEED: {hspeed:4.1f} m/s  |  [T] SPRINT: {sp_lbl}", font=self.fonts["xs"], fill=(170, 225, 245, 235))
             cone_lbl = "ON" if self.show_guard_cones else "OFF"
             draw.text((self.hud_w - 332, self.hud_h - 54), f"[1] UI MODE {self.ui_mode}  |  [V] CONES: {cone_lbl}", font=self.fonts["xs"], fill=(135, 175, 205, 215))
@@ -1085,7 +1096,7 @@ class GameRenderer:
         draw.rectangle([x0 + 38, yy + 8, x1 - 38, yy + 10], fill=(55, 160, 200, 140))
         controls = [
             ("W A S D + Mouse / Scroll", "Move, Look & Tactical Recon Zoom (FOV)"),
-            ("LEFT SHIFT  |  [T]", "Sprint  |  [T] Switch Hold-Shift <-> Toggle-Shift"),
+            ("LEFT SHIFT  |  [T]", "Sprint (Toggle)  |  [T] Switch Toggle-Shift <-> Hold-Shift"),
             ("SPACE  |  CTRL or C", "Jump, Climb & Wall-Run  |  Crouch & Crouch-Slide"),
             ("E  /  Q  /  F", "Interact [E]  |  Decoy Bolt [Q]  |  Silent Takedown [F]"),
             ("[1]  /  [V]  /  [M]", "Cycle 3 UI Modes [1] | Guard POV Cones [V] | Music [M]"),

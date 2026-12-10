@@ -50,7 +50,7 @@ class Player:
         self.jump_buffer_timer = 0.0
 
         # Parkour states
-        self.sprint_toggle_mode = False  # False = Hold Shift, True = Toggle Shift [T]
+        self.sprint_toggle_mode = True  # True = Toggle Shift (primary), False = Hold Shift [T]
         self.sprint_latched = False
         self.is_sprinting = False
         self.is_crouching = False
@@ -101,7 +101,6 @@ class Player:
         self.collider_height = self.STAND_HEIGHT
         self.eye_height = self.STAND_EYE
         self.on_ground = False
-        self.sprint_latched = False
         self.is_sprinting = False
         self.is_crouching = False
         self.crouch_toggle = False
@@ -200,8 +199,6 @@ class Player:
         if self.sprint_toggle_mode:
             if inputs.get("sprint_just_pressed", False):
                 self.sprint_latched = not self.sprint_latched
-            if not inputs.get("forward", False) or want_crouch:
-                self.sprint_latched = False
             sprint_intent = self.sprint_latched
         else:
             self.sprint_latched = False
@@ -287,7 +284,6 @@ class Player:
             self.slide_timer = 0.86
             self.slide_cooldown = 0.45
             self.is_sprinting = False
-            self.sprint_latched = False
             self.collider_height = self.CROUCH_HEIGHT
             self.slide_dir = normalize(np.array([self.vel[0], 0.0, self.vel[2]], dtype=np.float32))
             if float(np.linalg.norm(self.slide_dir)) < 0.1:
@@ -555,7 +551,10 @@ class Player:
         self.mantle_start = self.pos.copy()
         self.mantle_target = target_pos.copy()
         self.mantle_end_crouched = end_crouch
-        self.mantle_keep_speed = max(self.horizontal_speed(), self.SPRINT_SPEED if self.is_sprinting else self.WALK_SPEED)
+        self.mantle_keep_speed = max(
+            self.horizontal_speed(),
+            self.SPRINT_SPEED if (self.is_sprinting or self.sprint_latched) else self.WALK_SPEED,
+        )
         if audio:
             audio.play("mantle")
 
